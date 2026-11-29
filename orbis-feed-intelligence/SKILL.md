@@ -6,10 +6,12 @@ description: >
   Home Feed, researches accounts and topics, reads posts slide by slide, scores
   editorial quality, builds a hook and pattern library in persistent JSON, and
   turns findings into ORBIS content ideas and a Claude-ready content creation
-  brief. Use for /orbis-research, /orbis-feed, /orbis-discover, /orbis-analyze,
-  /orbis-compare, /orbis-ideas, /orbis-brief, /orbis-history, or requests like
-  "riset carousel Instagram", "analisis carousel ini", "ide konten ORBIS",
-  "buat brief konten ORBIS". Not for Reels analysis.
+  brief. Also tests and improves the carousel ORBIS just made in Claude Design
+  or an Artifact (/orbis-carouseltest). Use for /orbis-research, /orbis-feed,
+  /orbis-discover, /orbis-analyze, /orbis-compare, /orbis-ideas, /orbis-brief,
+  /orbis-history, /orbis-carouseltest, or requests like "riset carousel
+  Instagram", "analisis carousel ini", "ide konten ORBIS", "buat brief konten
+  ORBIS", "tes carousel ini", "cek carousel sebelum posting". Not for Reels analysis.
 ---
 
 # ORBIS Feed Intelligence (OFI)
@@ -70,6 +72,7 @@ writes the same words in chat ("orbis-analyze <url>").
 | `/orbis-ideas` | Section 6 from all stored research. Store the ideas. |
 | `/orbis-brief [topic]` | Section 7 for that topic, or the best stored idea if no topic. |
 | `/orbis-history` | `python scripts/ofi.py history`, then explain trends in plain words. |
+| `/orbis-carouseltest` | Test, improve, and retest the latest ORBIS carousel artifact. Read `references/carouseltest.md` first and follow it exactly. |
 
 ## 2. Feed observer
 

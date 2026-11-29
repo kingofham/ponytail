@@ -12,6 +12,7 @@ appended to; nothing is deleted. Every write is atomic (temp file + rename).
   python ofi.py stats SID                             (numbers + URLs for report Part A)
   python ofi.py history                               (sessions + what is new, Part F)
   python ofi.py score '{"hook":8,...}'                (weighted score only)
+  python ofi.py carousel-test result.json             (/orbis-carouseltest: score, gate, store, compare)
   python ofi.py selftest
 """
 import hashlib
@@ -29,6 +30,7 @@ FILES = {
     "patterns": "editorial_patterns.json",
     "history": "research_history.json",
     "ideas": "orbis_content_opportunities.json",
+    "tests": "carousel_tests.json",
 }
 WEIGHTS = {"hook": 0.20, "storytelling": 0.20, "information": 0.15,
            "visual": 0.15, "educational": 0.15, "engagement": 0.15}
@@ -51,7 +53,7 @@ def data_dir():
 def load(key):
     path = os.path.join(data_dir(), FILES[key])
     if not os.path.exists(path):
-        return {} if key in ("posts", "accounts", "patterns") else []
+        return {} if key in ("posts", "accounts", "patterns", "tests") else []
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -319,9 +321,78 @@ def selftest():
         assert load("accounts")["kompas"]["posts"] == ["ig:ABC123"]
         assert history_summary()[0]["new_posts"] == 2
         assert add_post(base, sid2) == "duplicate" and stats(sid2)["already_known"] == 1
+        ok = {k: {"status": "pass"} for k in INTEGRITY}
+        ct = {"test_id": "t1", "version": "v1", "artifact": "x", "slides_inspected": [1, 2],
+              "scores": dict.fromkeys(CT_WEIGHTS, 9), "integrity": ok}
+        assert carousel_test(ct) == {"version": "v1", "total": 90.0, "verdict": "Ready to Publish"}
+        # A high score never outweighs a factual failure.
+        bad = dict(ok, factual_accuracy={"status": "fail"})
+        r2 = carousel_test(dict(ct, version="v2", integrity=bad))
+        assert r2["verdict"] == "Not Ready to Publish" and r2["delta_total"] == 0
+        assert r2["integrity_change"] == {"factual_accuracy": "pass -> fail"}
+        r3 = carousel_test(dict(ct, version="v3", scores=dict.fromkeys(CT_WEIGHTS, 9),
+                                integrity=dict(ok, source_reliability={"status": "concern"})))
+        assert r3["verdict"] == "Publish After Minor Revision"
+        assert carousel_test(dict(ct, version="v4", scores=dict.fromkeys(CT_WEIGHTS, 6)))["verdict"] == "Requires Major Revision"
+        try:
+            carousel_test(ct)
+            raise AssertionError("versi ganda harus ditolak")
+        except SystemExit:
+            pass
+        assert len(load("tests")["t1"]["versions"]) == 4
         print("selftest ok")
     finally:
         shutil.rmtree(tmp)
+
+
+CT_WEIGHTS = {"hook": 20, "storytelling": 15, "visual": 15, "educational": 15,
+              "shareability": 15, "comments": 10, "saves": 10}
+INTEGRITY = ("factual_accuracy", "source_reliability", "logical_consistency",
+             "responsible_framing", "misinformation_risk")
+VERDICTS = ["Ready to Publish", "Publish After Minor Revision",
+            "Requires Major Revision", "Not Ready to Publish"]
+
+
+def carousel_test(r):
+    """Score one carousel version out of 100 and gate it on editorial integrity.
+
+    Integrity overrides engagement: a fail can never publish, a concern caps the
+    verdict at minor revision, whatever the score.
+    """
+    assert r.get("test_id") and r.get("version"), "test_id dan version wajib"
+    assert r.get("artifact"), "artifact (URL atau file sumber) wajib"
+    assert r.get("slides_inspected"), "slides_inspected wajib: slide yang benar-benar dibaca"
+    sc = r["scores"]
+    missing = set(CT_WEIGHTS) - set(sc)
+    assert not missing, f"skor kurang: {sorted(missing)}"
+    for k in CT_WEIGHTS:
+        assert 1 <= sc[k] <= 10, f"skor {k} harus 1-10"
+    integ = r["integrity"]
+    for k in INTEGRITY:
+        assert integ.get(k, {}).get("status") in ("pass", "concern", "fail"), f"integrity.{k}.status: pass|concern|fail"
+    total = round(sum(sc[k] * w for k, w in CT_WEIGHTS.items()) / 10, 1)
+    by_score = 0 if total >= 80 else 1 if total >= 65 else 2 if total >= 50 else 3
+    statuses = [integ[k]["status"] for k in INTEGRITY]
+    floor = 3 if "fail" in statuses else 1 if "concern" in statuses else 0
+    verdict = VERDICTS[max(by_score, floor)]
+    tests = load("tests")
+    t = tests.setdefault(r["test_id"], {"test_id": r["test_id"], "versions": []})
+    if any(v["version"] == r["version"] for v in t["versions"]):
+        raise SystemExit(f"versi {r['version']} sudah ada; versi lama tidak ditimpa, pakai nama versi baru")
+    rec = dict(r, total=total, verdict=verdict, integrity_gate=["pass", "minor", "major", "block"][floor],
+               tested_at=now())
+    t["versions"].append(rec)
+    save("tests", tests)
+    out = {"version": r["version"], "total": total, "verdict": verdict}
+    if len(t["versions"]) > 1:
+        prev = t["versions"][-2]
+        out["compare_to"] = prev["version"]
+        out["delta_total"] = round(total - prev["total"], 1)
+        out["delta_scores"] = {k: sc[k] - prev["scores"][k] for k in CT_WEIGHTS}
+        out["integrity_change"] = {k: f"{prev['integrity'][k]['status']} -> {integ[k]['status']}"
+                                   for k in INTEGRITY if prev["integrity"][k]["status"] != integ[k]["status"]}
+        out["verdict_change"] = f"{prev['verdict']} -> {verdict}"
+    return out
 
 
 def read_json(path):
@@ -360,6 +431,8 @@ def main(argv):
         show(stats(pos[0]))
     elif cmd == "history":
         show(history_summary())
+    elif cmd == "carousel-test":
+        show(carousel_test(read_json(pos[0])))
     elif cmd == "score":
         print(weighted(json.loads(pos[0])))
     else:
