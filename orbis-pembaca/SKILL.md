@@ -70,6 +70,23 @@ Setelah semua persona, tulis:
 - **Pemicu share:** satu alasan spesifik orang akan mengirim ini ke orang lain,
   atau tulis bahwa belum ada pemicu share dan cara menambahkannya.
 
+## 5. Simulasi 500 penonton (kalau user minta angka atau sampel besar)
+
+1. Ubah panel jadi 5-8 segmen audiens. Untuk tiap segmen, perkirakan peluang
+   dari hasil langkah 3, bukan angka acak: `porsi` (bagian dari audiens, total
+   1), `berhenti` (peluang berhenti scroll di slide 1), `lanjut` (peluang lanjut
+   dari slide i ke i+1, sebanyak N-1 angka), serta `like`, `save`, `share`,
+   `comment`, `follow` untuk orang yang membaca sampai slide terakhir.
+2. Tulis ke `segmen.json`:
+   `{"slides": N, "segmen": [{"nama": "...", "porsi": 0.3, "berhenti": 0.4,
+   "lanjut": [...], "like": 0.3, "save": 0.1, "share": 0.05, "comment": 0.02,
+   "follow": 0.03}]}`
+3. Jalankan `python scripts/simulasi.py segmen.json --n 500`. Skrip ini
+   mengambil sampel 500 orang dan mencetak retensi per slide, total aksi, dan
+   rincian per segmen.
+4. Tampilkan JSON peluang dan hasilnya. Sebut segmen dan slide yang paling
+   menentukan. Ulangi simulasi setelah perbaikan untuk membandingkan versi.
+
 ## Aturan
 
 - Setiap penilaian harus menunjuk slide atau kalimat tertentu. Jangan memberi
